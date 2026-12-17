@@ -57,7 +57,7 @@ for app_id, image_name in (
 services = composes["knettermans-knatum"]["services"]
 assert services["web"]["image"] == f"ghcr.io/{owner}/knatum:{knatum['version']}"
 assert services["app"]["image"] == f"ghcr.io/{owner}/knatum-knots:{knatum['version']}"
-assert services["datum"]["image"] == f"ghcr.io/{owner}/knettermans-datum:{datum['version']}"
+assert services["datum"]["image"].startswith(f"ghcr.io/{owner}/knettermans-datum:"), "Knatum keeps its independently pinned Datum image"
 assert {"app_proxy", "web", "app", "datum", "tor", "i2pd_daemon"} <= set(services)
 assert knatum["dependencies"] in ([], None)
 assert "APP_KNATUM_KNOTS_DATA_DIR" in str(services["web"]["volumes"])
