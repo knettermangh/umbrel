@@ -27,6 +27,26 @@ for page in (root/"www").rglob("*.html"):
         '> Knettermans <span>DATUM</span></h1>',
         text
     )
+
+    # Keep the long explanation inside its outlined label and allow it to
+    # wrap on narrow screens. This is presentation-only; the setting is unchanged.
+    old_label = (
+        '<label for="stratum_vardiff_below_pool_min" class="label" style="flex:1">'
+        "Serve miners below the pool's minimum difficulty "
+        "(work stays committed at the minimum; recommended for rented rigs)"
+        '</label>'
+    )
+    new_label = (
+        '<label for="stratum_vardiff_below_pool_min" class="label" '
+        'style="flex:1; white-space:normal">'
+        "Serve miners below the pool's minimum difficulty<br>"
+        '(work stays committed at the minimum; recommended for rented rigs)'
+        '</label>'
+    )
+    if old_label in text:
+        if text.count(old_label) != 1:
+            raise SystemExit("Found multiple minimum-difficulty labels; refusing ambiguous patch")
+        text = text.replace(old_label, new_label, 1)
     page.write_text(text,encoding="utf-8")
 
 header = Path(root/"src/datum_stratum.h")
