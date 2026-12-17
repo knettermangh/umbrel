@@ -118,15 +118,3 @@ if c.count(call_marker) != 1:
 c = c.replace(call_marker, call_marker+"\n\tknettermans_enforce_hashrate_cap(c);", 1)
 source.write_text(c,encoding="utf-8")
 
-# Change the HTTP Digest protection-space realm for this standalone app.
-# Browsers cache Digest credentials by origin + realm. A new realm makes
-# Chrome discard a stale cached credential for the old DATUM Gateway realm
-# and ask once for the current Umbrel-provided admin password.
-api_source = Path(root/"src/datum_api.c")
-api = api_source.read_text(encoding="utf-8")
-old_realm = 'const char * const realm = "DATUM Gateway";'
-new_realm = 'const char * const realm = "Knettermans Datum";'
-if api.count(old_realm) != 1:
-    raise SystemExit("Could not uniquely locate DATUM HTTP Digest authentication realm")
-api = api.replace(old_realm, new_realm, 1)
-api_source.write_text(api,encoding="utf-8")
