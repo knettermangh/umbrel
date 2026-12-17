@@ -58,7 +58,7 @@ jobs:
           from pathlib import Path
           import os
           import yaml
-          repository = os.environ.get("GITHUB_REPOSITORY", "reijnierbruins-coder/Knatum").strip("/")
+          repository = os.environ["GITHUB_REPOSITORY"].strip("/")
           owner, repo_name = repository.split("/", 1)
           owner = owner.lower()
           store_path = Path("umbrel-app-store.yml")
@@ -218,6 +218,8 @@ jobs:
           assert '@app.get("/wallet")' in main_py and '@app.api_route("/datum"' in main_py
           print("Knatum Umbrel manifest, install hooks, store layout and service topology validated.")
           PY
+      - name: Run repository release validator
+        run: python scripts/validate.py
       - name: Check shell hook syntax
         run: bash -n knettermans-knatum/hooks/pre-install knettermans-knatum/hooks/pre-start knettermans-knatum/hooks/ensure-tor-control-env knettermans-knatum/exports.sh knettermans-knatum/tests/test-exports.sh knettermans-knatum/tests/test-tor-control-env.sh
       - name: Test standalone Knots-first exports
@@ -242,7 +244,7 @@ jobs:
       contents: read
       packages: write
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: [validate, build-knots]
+    needs: [validate, build-knots, build-datum]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -270,6 +272,9 @@ jobs:
           push: true
           provenance: true
           sbom: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Knatum integrated dashboard and wallet workspace
           tags: |
             ghcr.io/${{ github.repository_owner }}/knatum:${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/knatum:${{ (github.event_name == 'pull_request' && format('pr-{0}', github.event.number)) || (github.ref == 'refs/heads/main' && steps.release.outputs.version) || format('manual-{0}', github.run_number) }}
@@ -519,3 +524,147 @@ jobs:
         run: |
           docker rm -f knatum-web knots datum-stub >/dev/null 2>&1 || true
           docker network rm knatum-ci >/dev/null 2>&1 || true
+
+  build-standalone-knots:
+    permissions:
+      contents: read
+      packages: write
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install image-branding dependency
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Check out pinned BLAKE2b Knots source and apply standalone branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          source knatum-knots/UPSTREAM.lock
+          git init upstream
+          git -C upstream remote add origin "$UPSTREAM_REPOSITORY"
+          git -C upstream fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+          test "$(git -C upstream rev-parse HEAD:apps/ui/src/components/Layout/Dock.tsx)" = "$UPSTREAM_DOCK_BLOB"
+          test "$(git -C upstream rev-parse HEAD:apps/ui/src/components/Layout/Header.tsx)" = "$UPSTREAM_HEADER_BLOB"
+          python scripts/brand_knots.py upstream "Knots Pictogram .jpg"
+          git -C upstream diff --check
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select standalone release tag
+        id: tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(awk -F '"' '/^version:/ {print $2; exit}' knettermans-knots/umbrel-app.yml)"
+          test -n "$version"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            release_tag="pr-${{ github.event.number }}"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            release_tag="$version"
+          else
+            release_tag="manual-$GITHUB_RUN_NUMBER"
+          fi
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./upstream
+          file: ./upstream/apps/backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: true
+          sbom: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Knettermans standalone BLAKE2b Knots node
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/knettermans-knots:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/knettermans-knots:${{ steps.tags.outputs.release_tag }}
+      - name: Verify standalone Knots image platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${{ github.repository_owner }}/knettermans-knots:${{ github.sha }}"
+          docker buildx imagetools inspect "$IMAGE" | tee /tmp/standalone-knots-manifests.txt
+          grep -Eq 'Platform:[[:space:]]+linux/amd64' /tmp/standalone-knots-manifests.txt
+          grep -Eq 'Platform:[[:space:]]+linux/arm64' /tmp/standalone-knots-manifests.txt
+
+  build-datum:
+    permissions:
+      contents: read
+      packages: write
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install DATUM branding dependency
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Check out pinned BLAKE2b DATUM source and apply Knettermans branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          source knettermans-datum/UPSTREAM.lock
+          git init datum-source
+          git -C datum-source remote add origin "$DATUM_BUILD_REPOSITORY"
+          git -C datum-source fetch --depth 1 origin "$DATUM_BUILD_COMMIT"
+          git -C datum-source checkout --detach FETCH_HEAD
+          test "$(git -C datum-source rev-parse HEAD)" = "$DATUM_BUILD_COMMIT"
+          python scripts/prepare_datum_build.py datum-source "Datum Pictogram.jpg" scripts/patch_datum_source.py
+          git -C datum-source diff --check
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select DATUM release tag
+        id: tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(awk -F '"' '/^version:/ {print $2; exit}' knettermans-datum/umbrel-app.yml)"
+          test -n "$version"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            release_tag="pr-${{ github.event.number }}"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            release_tag="$version"
+          else
+            release_tag="manual-$GITHUB_RUN_NUMBER"
+          fi
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./datum-source
+          file: ./datum-source/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: true
+          sbom: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Knettermans BLAKE2b DATUM Gateway
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/knettermans-datum:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/knettermans-datum:${{ steps.tags.outputs.release_tag }}
+      - name: Verify standalone DATUM image platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${{ github.repository_owner }}/knettermans-datum:${{ github.sha }}"
+          docker buildx imagetools inspect "$IMAGE" | tee /tmp/standalone-datum-manifests.txt
+          grep -Eq 'Platform:[[:space:]]+linux/amd64' /tmp/standalone-datum-manifests.txt
+          grep -Eq 'Platform:[[:space:]]+linux/arm64' /tmp/standalone-datum-manifests.txt

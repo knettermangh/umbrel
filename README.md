@@ -1,40 +1,44 @@
 # Knettermans Umbrel App Store
 
-This repository is the **development Umbrel Store** for Knettermans apps.
-
-- **Development Store (use this during testing):** https://github.com/reijnierbruins-coder/Knatum
-- **Final publication Store (use only when development is complete):** https://github.com/knettermangh/umbrel
+This repository is the official Knettermans Umbrel app store.
 
 ## Apps
 
-- **Knettermans Knots** (`knettermans-knots`) — standalone BLAKE2b Knots node.
-- **Knettermans Datum** (`knettermans-datum`) — DATUM Gateway for Sia-style ASIC miners; depends on Knettermans Knots.
-- **Knatum** (`knettermans-knatum`) — integrated Knots, Datum, watch-only wallet and signer-handoff workspace.
+- **Knettermans Knots** (`knettermans-knots`) — a standalone BLAKE2b Knots node.
+- **Knettermans Datum** (`knettermans-datum`) — a standalone DATUM Gateway for Sia-style BLAKE2b ASIC miners. It connects to Knettermans Knots.
+- **Knatum** (`knettermans-knatum`) — a self-contained package that includes its own Knots node, DATUM Gateway, Tor, I2P, dashboard and wallet workspace.
 
-All three app directories and both pictogram assets are at the repository root beside `umbrel-app-store.yml`. Knatum and Knettermans Knots share the Knots pictogram; Datum uses its own.
+Knatum does not require the separate Knettermans Knots or Knettermans Datum apps. Its node, gateway and supporting services run inside the Knatum app with their own data directories. Users can install Knatum alone for the complete integrated package, or install the standalone apps individually.
 
-## Development image publishing
+## Images and automated builds
 
-Compose files use `ghcr.io/reijnierbruins-coder` during development. The Knatum workflow builds the Knatum web and bundled Knots images under the owner of the repository running the workflow.
+All Knettermans application images are built and published to GitHub Container Registry under `ghcr.io/knettermangh` by [the GitHub Actions workflow](.github/workflows/knatum-build.yml).
 
-The separate standalone Knots and Datum images are **not built by the current Knatum workflow**. Their matching tags must already be published and publicly pullable under `ghcr.io/reijnierbruins-coder` before installing those apps. Knatum also uses the Datum image, so that image must be available for a complete Knatum installation. Changing a Compose reference does not create or publish an image.
+The workflow independently builds and publishes:
 
-## Moving to the final Store
+| Image | Used by | Version source |
+|---|---|---|
+| `ghcr.io/knettermangh/knettermans-knots` | Standalone Knettermans Knots | `knettermans-knots/umbrel-app.yml` |
+| `ghcr.io/knettermangh/knettermans-datum` | Standalone Datum and Knatum's internal Datum service | `knettermans-datum/umbrel-app.yml` |
+| `ghcr.io/knettermangh/knatum-knots` | Knatum's internal Knots node | `knettermans-knatum/umbrel-app.yml` |
+| `ghcr.io/knettermangh/knatum` | Knatum dashboard and wallet workspace | `knettermans-knatum/umbrel-app.yml` |
 
-After development and testing are complete:
+Images are built for `linux/amd64` and `linux/arm64`. Each release tag is checked against the matching app manifest and Compose reference. The builds use pinned upstream source revisions where applicable; upstream source repositories remain build inputs, while all Knettermans images are published from this repository's workflow.
 
-1. Download the ZIP from this repository and extract it.
-2. Upload the **contents** of the extracted folder—not the wrapper folder—to the root of `knettermangh/umbrel`.
-3. Change manifest, pictogram and standalone image references from this development repository/namespace to `knettermangh/umbrel` and `ghcr.io/knettermangh`.
-4. Run the destination repository's build/publish workflow so the Knatum images are published under the destination owner. Publish the standalone Knots and Datum images there too.
-5. Add the destination Store to Umbrel only after all referenced image tags are available.
+A successful CI run verifies the automated checks and image builds. It does not replace installation and live-node testing on Umbrel hardware.
 
-Keep the development Store pointed at this repository while development continues.
+## Install the store
 
-## Knatum safety
+Add this repository as a community app store in Umbrel:
 
-The browser wallet accepts only a BIP84 account xpub and master fingerprint; it does not accept a mnemonic, passphrase, xprv or private key. Keep the Android signer air-gapped for real funds. The web workspace has not undergone an independent security audit.
+```
+https://github.com/knettermangh/umbrel
+```
+
+## Knatum wallet safety
+
+The browser wallet accepts a BIP84 account xpub and master fingerprint; it does not request a mnemonic, passphrase, xprv or private key. Keep the Android signer air-gapped for real funds. The web workspace has not undergone an independent security audit.
 
 ## Validation
 
-The Knatum validation and multi-architecture web-image workflow is in [`.github/workflows/knatum-build.yml`](.github/workflows/knatum-build.yml). A passing CI build does not replace regtest transaction testing or live-node validation. See [the current build status](knatum/BUILD-STATUS.md).
+The workflow validates the app-store manifests, Compose service topology, startup hooks, shell syntax, server-side security tests, browser-wallet build and published multi-architecture images.
