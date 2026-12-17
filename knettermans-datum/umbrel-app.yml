@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: knettermans-datum
 category: bitcoin
 name: Knettermans Datum
-version: "1.1.3.2"
+version: "1.1.3.3"
 tagline: Mine the BLAKE2b chain with Knettermans Datum and a Sia-style ASIC
 description: >-
   ⚙️ Please read the important setup instructions at the bottom of this page.
@@ -149,9 +149,9 @@ path: ""
 defaultUsername: "admin"
 deterministicPassword: true
 releaseNotes: >-
-  Fix standalone Datum login on Umbrel: the pre-start hook is now executable, so
-  Umbrel runs the password synchronization that aligns the dashboard admin password
-  with the app credentials. No existing gateway settings are overwritten.
+  Restore the standalone Datum startup behavior from the working development app.
+  The pre-start hook is kept non-executable, matching the development repository.
+  This prevents Umbrel from running a hook that was not run by the working app.
 
   Fixes from independent reviews of the gateway changes. A rig no longer gets
   the same work twice when a quickdiff arrives for a job it hasn't been sent
