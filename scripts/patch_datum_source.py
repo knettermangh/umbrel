@@ -49,6 +49,17 @@ for page in (root/"www").rglob("*.html"):
         text = text.replace(old_label, new_label, 1)
     page.write_text(text,encoding="utf-8")
 
+# Give this standalone app its own HTTP Digest realm. Browsers cache Digest
+# credentials by origin and realm; sharing DATUM Gateway's generic realm with
+# another DATUM instance can make a browser reuse the other instance's password.
+api_source = root/"src/datum_api.c"
+api = api_source.read_text(encoding="utf-8")
+old_realm = 'const char * const realm = "DATUM Gateway";'
+if api.count(old_realm) != 1:
+    raise SystemExit("Could not uniquely locate DATUM HTTP Digest authentication realm")
+api = api.replace(old_realm, 'const char * const realm = "Knettermans Datum";', 1)
+api_source.write_text(api,encoding="utf-8")
+
 header = Path(root/"src/datum_stratum.h")
 h = header.read_text(encoding="utf-8")
 marker = "typedef struct {\n\tuint32_t sid, sid_inv;"
