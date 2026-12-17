@@ -36,8 +36,8 @@ knots = manifests["knettermans-knots"]
 datum = manifests["knettermans-datum"]
 knatum = manifests["knettermans-knatum"]
 assert knots["version"] == "29.5.1.1" and knots["port"] == 7154
-assert datum["version"] == "1.1.3.2" and datum["port"] == 7159
-assert (root / "knettermans-datum/hooks/pre-start").stat().st_mode & 0o111, "Standalone Datum pre-start hook must be executable"
+assert datum["version"] == "1.1.3.3" and datum["port"] == 7159
+assert not ((root / "knettermans-datum/hooks/pre-start").stat().st_mode & 0o111), "Standalone Datum pre-start hook must remain non-executable to match the working development app"
 assert knatum["version"] == "0.1.39" and knatum["port"] == 8080
 assert datum["dependencies"] == ["knettermans-knots"]
 assert knots["icon"] == raw + "Knots%20Pictogram%20.jpg"
