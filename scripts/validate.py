@@ -36,7 +36,7 @@ knots = manifests["knettermans-knots"]
 datum = manifests["knettermans-datum"]
 knatum = manifests["knettermans-knatum"]
 assert knots["version"] == "29.5.1.1" and knots["port"] == 7154
-assert datum["version"] == "1.1.3.3" and datum["port"] == 7159
+assert datum["version"] == "1.1.3.1" and datum["port"] == 7159
 assert knatum["version"] == "0.1.39" and knatum["port"] == 8080
 assert datum["dependencies"] == ["knettermans-knots"]
 assert knots["icon"] == raw + "Knots%20Pictogram%20.jpg"
