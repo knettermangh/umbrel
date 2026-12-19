@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: knettermans-knatum
 category: Bitcoin
 name: Knatum
-version: "0.1.39"
+version: "0.1.40"
 tagline: Knettermans Bitcoin node, mining gateway and wallet workspace
 description: >-
   One Knettermans workspace for a BLAKE2b Knots node, DATUM Gateway and
@@ -59,10 +59,16 @@ gallery:
   - https://raw.githubusercontent.com/knettermangh/umbrel/main/Knots%20Pictogram%20.jpg
   - https://raw.githubusercontent.com/knettermangh/umbrel/main/Datum%20Pictogram.jpg
 releaseNotes: >-
-  Version 0.1.39 opens the watch-only wallet workspace over Umbrel HTTPS when
-  it is first opened through HTTP, enabling secure browser camera access while
-  leaving the Knots dashboard and all other routes unchanged. Version 0.1.38
-  makes startup safe for upgrades and restores the Store pictogram.
+  Version 0.1.40 combines the Knatum wallet and QR improvements: animated
+  PSBT QR playback starts automatically with working Play/Pause controls;
+  small PSBTs export as a valid single crypto-psbt QR; signed PSBT URs decode
+  through the supported CBOR property; and verified full previous transactions
+  are removed only after their TXID, output value and script match the witness
+  UTXO. The watch-only wallet adds automatic oldest-first selection of eligible
+  UTXOs while retaining manual coin control, recipient-amount and total-spend
+  modes, and sat/vB fee-rate selection only. Signed transaction review and a
+  separate explicit broadcast confirmation are retained. Knots RPC failures
+  now include safe method and error details for troubleshooting.
 
 backupIgnore:
   - data/knots/blocks
