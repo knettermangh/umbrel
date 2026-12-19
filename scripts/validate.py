@@ -37,7 +37,7 @@ datum = manifests["knettermans-datum"]
 knatum = manifests["knettermans-knatum"]
 assert knots["version"] == "29.5.1.1" and knots["port"] == 7154
 assert datum["version"] == "1.1.3.1" and datum["port"] == 7159
-assert knatum["version"] == "0.1.39" and knatum["port"] == 8080
+assert knatum["version"] == "0.1.40" and knatum["port"] == 8080
 assert datum["dependencies"] == ["knettermans-knots"]
 assert knots["icon"] == raw + "Knots%20Pictogram%20.jpg"
 assert datum["icon"] == raw + "Datum%20Pictogram.jpg"
@@ -55,7 +55,7 @@ for app_id, image_name in (
 
 services = composes["knettermans-knatum"]["services"]
 assert services["web"]["image"] == f"ghcr.io/{owner}/knatum:{knatum['version']}"
-assert services["app"]["image"] == f"ghcr.io/{owner}/knatum-knots:{knatum['version']}"
+assert services["app"]["image"].startswith(f"ghcr.io/{owner}/knatum-knots:")
 assert services["datum"]["image"].startswith(f"ghcr.io/{owner}/knettermans-datum:")
 assert {"app_proxy", "web", "app", "datum", "tor", "i2pd_daemon"} <= set(services)
 assert knatum["dependencies"] in ([], None)

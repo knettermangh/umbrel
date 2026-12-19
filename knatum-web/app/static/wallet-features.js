@@ -9,7 +9,7 @@ import { Buffer } from "buffer";
 export function setupWalletFeatures({bitcoin,bip32,network,toast,getUnsignedPsbt,setSignedPsbt}){
  let generatorWallet=null,receiveIndex=0,reader=null,controls=null,decoder=null,scanTarget=null,animationTimer=null,encoder=null,frameNumber=0,receivedUrParts=new Set();
  const $=id=>document.getElementById(id);
- function stopAnimation(){if(animationTimer){clearInterval(animationTimer);animationTimer=null;}encoder=null;}
+ function stopAnimation(){if(animationTimer){clearTimeout(animationTimer);animationTimer=null;}encoder=null;}
  function showStaticQr(text,title){
   stopAnimation();$("qr-next-frame").classList.add("hidden");$("qr-play-frame").classList.add("hidden");$("qr-title").textContent=title;$("qr-frame-counter").textContent="Single QR code";$("qr-frame-text").textContent=text;
   return QRCode.toCanvas($("qr-canvas"),text,{width:440,margin:2,errorCorrectionLevel:"M"}).then(()=>$("qr-modal").classList.remove("hidden"));
@@ -18,12 +18,17 @@ export function setupWalletFeatures({bitcoin,bip32,network,toast,getUnsignedPsbt
  async function showPsbtQr(base64,title){
   const raw=Buffer.from(base64,"base64");if(!raw.length||raw.length>20*1024*1024)throw new Error("PSBT is empty or exceeds 20 MB.");
   const item=new CryptoPSBT(raw);
-  if(raw.length<=450){await showStaticQr(item.toUR().toString(),title);return;}
+  if(raw.length<=450){
+   const singlePart=item.toUREncoder(raw.length+10).nextPart();
+   if(typeof singlePart!=="string"||!singlePart.startsWith("ur:crypto-psbt/"))throw new Error("Could not encode the PSBT as a valid single-part crypto-psbt UR.");
+   await showStaticQr(singlePart,title);return;
+  }
   stopAnimation();encoder=item.toUREncoder(100);frameNumber=0;
   $("qr-title").textContent=title;$("qr-modal").classList.remove("hidden");$("qr-next-frame").classList.remove("hidden");$("qr-play-frame").classList.remove("hidden");$("qr-play-frame").textContent="Pause";
-  const draw=async()=>{const part=encoder.nextPart();frameNumber++;await QRCode.toCanvas($("qr-canvas"),part,{width:440,margin:2,errorCorrectionLevel:"M"});$("qr-frame-counter").textContent="Animated crypto-psbt QR · frame "+frameNumber+" · keep scanning until the receiving app confirms completion";$("qr-frame-text").textContent=part;};
-  await draw();$("qr-next-frame").onclick=()=>draw().catch(e=>toast(e.message));
-  $("qr-play-frame").onclick=()=>{if(animationTimer){clearInterval(animationTimer);animationTimer=null;$("qr-play-frame").textContent="Play";}else{animationTimer=setInterval(()=>draw().catch(e=>{stopAnimation();toast(e.message);}),300);$("qr-play-frame").textContent="Pause";}};
+  const draw=async()=>{const part=encoder.nextPart();if(typeof part!=="string"||!part.startsWith("ur:crypto-psbt/"))throw new Error("QR encoder did not return a valid crypto-psbt UR string.");frameNumber++;await QRCode.toCanvas($("qr-canvas"),part,{width:440,margin:2,errorCorrectionLevel:"M"});$("qr-frame-counter").textContent="Animated crypto-psbt QR · frame "+frameNumber+" · keep scanning until the receiving app confirms completion";$("qr-frame-text").textContent=part;};
+  const scheduleNext=()=>{animationTimer=setTimeout(async()=>{try{await draw();if(encoder)scheduleNext();}catch(e){stopAnimation();toast(e.message);}},300);};
+  await draw();scheduleNext();$("qr-next-frame").onclick=()=>draw().catch(e=>toast(e.message));
+  $("qr-play-frame").onclick=()=>{if(animationTimer){clearTimeout(animationTimer);animationTimer=null;$("qr-play-frame").textContent="Play";}else{scheduleNext();$("qr-play-frame").textContent="Pause";}};
  }
  function stopScanner(){try{controls?.stop();}catch{}try{reader?.reset();}catch{}const video=$("qr-video");if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;}controls=null;reader=null;decoder=null;$("qr-scanner-modal").classList.add("hidden");}
  function combinedWallet(text){const d=JSON.parse(text);if(d.type!=="knettermans-watch-only"||d.version!==1||d.derivation!=="m/84'/0'/0'")throw new Error("Unrecognised Knettermans wallet QR.");if(typeof d.xpub!=="string"||!d.xpub.startsWith("xpub")||d.xpub.length<100)throw new Error("Invalid account xpub in QR.");if(typeof d.fingerprint!=="string"||!/^[0-9a-f]{8}$/i.test(d.fingerprint))throw new Error("Invalid master fingerprint in QR.");$("xpub").value=d.xpub;$("fingerprint").value=d.fingerprint.toLowerCase();}
@@ -37,7 +42,7 @@ export function setupWalletFeatures({bitcoin,bip32,network,toast,getUnsignedPsbt
    receivedUrParts.add(part);decoder.receivePart(part);
    if(decoder.isComplete()&&!decoder.isSuccess())throw new Error("Invalid animated PSBT QR: "+String(decoder.resultError?.()||"decode error"));
    $("qr-scanner-status").textContent="Receiving crypto-psbt fragments · "+Math.round((decoder.getProgress?.()||0)*100)+"% complete";
-   if(decoder.isSuccess()){const ur=decoder.resultUR();if(ur.type!=="crypto-psbt")throw new Error("Expected crypto-psbt QR.");const psbt=Buffer.from(CryptoPSBT.fromCBOR(Buffer.from(ur.getPayloadCbor())).getPSBT());if(!psbt.length||psbt.length>20*1024*1024)throw new Error("Decoded PSBT is empty or exceeds 20 MB.");setSignedPsbt(psbt.toString("base64"));stopScanner();toast("Signed PSBT received. Review it before validation.");}
+   if(decoder.isSuccess()){const ur=decoder.resultUR();if(ur.type!=="crypto-psbt")throw new Error("Expected crypto-psbt QR.");const psbt=Buffer.from(CryptoPSBT.fromCBOR(ur.cbor).getPSBT());if(!psbt.length||psbt.length>20*1024*1024)throw new Error("Decoded PSBT is empty or exceeds 20 MB.");setSignedPsbt(psbt.toString("base64"));stopScanner();toast("Signed PSBT received. Review it before validation.");}
    return;
   }
   if(scanTarget==="signed"){if(v.startsWith("cHNidP")){setSignedPsbt(v);stopScanner();toast("PSBT QR received. Review it before validation.");return;}throw new Error("This QR does not contain a PSBT.");}
