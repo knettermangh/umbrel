@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: knettermans-knatum
 category: Bitcoin
 name: Knatum
-version: "0.1.40"
+version: "0.1.41"
 tagline: Knettermans Bitcoin node, mining gateway and wallet workspace
 description: >-
   One Knettermans workspace for a BLAKE2b Knots node, DATUM Gateway and
@@ -59,7 +59,7 @@ gallery:
   - https://raw.githubusercontent.com/knettermangh/umbrel/main/Knots%20Pictogram%20.jpg
   - https://raw.githubusercontent.com/knettermangh/umbrel/main/Datum%20Pictogram.jpg
 releaseNotes: >-
-  Version 0.1.40 combines the Knatum wallet and QR improvements: animated
+  Version 0.1.41 adds full BIP39 recovery phrase length support to the Wallet Generator: 12, 15, 18, 21 and 24 words are supported, with 24 words selected by default. Existing BIP39 checksum validation and BIP84 derivation remain unchanged. This release also includes the Knatum wallet and QR improvements: animated
   PSBT QR playback starts automatically with working Play/Pause controls;
   small PSBTs export as a valid single crypto-psbt QR; signed PSBT URs decode
   through the supported CBOR property; and verified full previous transactions
