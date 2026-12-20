@@ -212,15 +212,15 @@ try {
       await page.locator('#gen-results:not(.hidden)').waitFor({state: 'visible', timeout: 10000})
       await page.waitForTimeout(100)
       const generatedPhrase = await page.locator('#gen-mnemonic').inputValue()
-      if (generatedPhrase.trim().split(/\\s+/).length !== wordCount) {
-        throw new Error('Generated phrase has ' + generatedPhrase.trim().split(/\\s+/).length + ' words')
+      if (generatedPhrase.trim().split(/\s+/).length !== wordCount) {
+        throw new Error('Generated phrase has ' + generatedPhrase.trim().split(/\s+/).length + ' words')
       }
     } catch (error) {
       const status = await page.locator('#gen-status').textContent().catch(() => '<missing status element>')
       throw new Error('Wallet Generator did not create a ' + wordCount + '-word phrase. Status: ' + status + '\\nBrowser errors: ' + browserErrors.join('\\n') + '\\nOriginal error: ' + error.message)
     }
     const phrase = await page.locator('#gen-mnemonic').inputValue()
-    if (phrase.trim().split(/\\s+/).length !== wordCount) throw new Error('Wallet Generator did not create a ' + wordCount + '-word BIP39 phrase')
+    if (phrase.trim().split(/\s+/).length !== wordCount) throw new Error('Wallet Generator did not create a ' + wordCount + '-word BIP39 phrase')
     if (!(await page.locator('#gen-xpub').textContent()).startsWith('xpub')) throw new Error('Wallet Generator did not derive an account xpub for ' + wordCount + ' words')
   }
   await page.getByRole('button', {name: 'Combined xpub + fingerprint QR for Watch-only Wallet'}).click()
