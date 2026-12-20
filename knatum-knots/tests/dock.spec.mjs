@@ -209,11 +209,12 @@ try {
     await wordCountSelect.selectOption(String(wordCount))
     await page.getByRole('button', {name: 'Generate ' + wordCount + '-word wallet'}).click()
     try {
-      await page.waitForFunction(count => {
-        const phrase = document.getElementById('gen-mnemonic')?.value || ''
-        const results = document.getElementById('gen-results')
-        return phrase.trim().split(/\\s+/).length === count && results && !results.classList.contains('hidden')
-      }, wordCount, {timeout: 10000})
+      await page.locator('#gen-results:not(.hidden)').waitFor({state: 'visible', timeout: 10000})
+      await page.waitForTimeout(100)
+      const generatedPhrase = await page.locator('#gen-mnemonic').inputValue()
+      if (generatedPhrase.trim().split(/\\s+/).length !== wordCount) {
+        throw new Error('Generated phrase has ' + generatedPhrase.trim().split(/\\s+/).length + ' words')
+      }
     } catch (error) {
       const status = await page.locator('#gen-status').textContent().catch(() => '<missing status element>')
       throw new Error('Wallet Generator did not create a ' + wordCount + '-word phrase. Status: ' + status + '\\nBrowser errors: ' + browserErrors.join('\\n') + '\\nOriginal error: ' + error.message)
